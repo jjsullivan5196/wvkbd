@@ -1,3 +1,11 @@
+# v0.21.1 - 2026-12-11
+
+[Willow Barraco]
+* Unlatch pressed key when locking the screen
+
+[Maarten van Gompel]
+* Link to contributor guidelines and remove clang-f
+
 # v0.21 - 2026-10-27
 
 [Willow Barraco]
