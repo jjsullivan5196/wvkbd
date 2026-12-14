@@ -1303,11 +1303,39 @@ main(int argc, char **argv)
     }
 
     while (run_display) {
-        wl_display_flush(display);
-        poll(fds, 2, -1);
+        while (wl_display_prepare_read(display) != 0) {
+            if (wl_display_dispatch_pending(display) == -1) {
+                die("Wayland dispatch failed.\n");
+            }
+            if (!run_display) {
+                break;
+            }
+        }
+        if (!run_display) {
+            break;
+        }
 
-        if (fds[WAYLAND_FD].revents & POLLIN)
-            wl_display_dispatch(display);
+        fds[WAYLAND_FD].events = POLLIN;
+        if (wl_display_flush(display) == -1 && errno == EAGAIN) {
+            fds[WAYLAND_FD].events |= POLLOUT;
+        }
+
+        int ret = poll(fds, 2, -1);
+        if (ret > 0 && (fds[WAYLAND_FD].revents & POLLIN)) {
+            if (wl_display_read_events(display) == -1) {
+                die("Wayland read failed.\n");
+            }
+        } else {
+            wl_display_cancel_read(display);
+        }
+
+        if (ret <= 0) {
+            continue;
+        }
+
+        if (wl_display_dispatch_pending(display) == -1) {
+            die("Wayland dispatch failed.\n");
+        }
         if (fds[WAYLAND_FD].revents & POLLERR) {
             die("Exceptional condition on wayland socket.\n");
         }
@@ -1315,7 +1343,7 @@ main(int argc, char **argv)
             die("Wayland socket has been disconnected.\n");
         }
 
-        if (fds[SIGNAL_FD].revents & POLLIN) {
+        if (run_display && (fds[SIGNAL_FD].revents & POLLIN)) {
             struct signalfd_siginfo si;
 
             if (read(fds[SIGNAL_FD].fd, &si, sizeof(si)) != sizeof(si))
