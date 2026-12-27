@@ -327,6 +327,14 @@ kbd_unpress_key(struct kbd *kb, uint32_t time)
             }
         }
 
+        bool had_code_mod = (kb->last_press->type == Code) && kb->last_press->code_mod;
+        uint32_t unlatch_code_mod = had_code_mod ? (kb->last_press->code_mod & ~kb->mods) : 0;
+
+        if (unlatch_code_mod) {
+            zwp_virtual_keyboard_v1_key_mods(kb->vkbd, time, unlatch_code_mod,
+                                             WL_KEYBOARD_KEY_STATE_RELEASED);
+        }
+
         if (unlatch_shift) {
             if (kb->debug) fprintf(stderr, "unlatch shift");
             kb->mods ^= Shift;
@@ -349,7 +357,7 @@ kbd_unpress_key(struct kbd *kb, uint32_t time)
             zwp_virtual_keyboard_v1_key_mods(kb->vkbd, time, AltGr, WL_KEYBOARD_KEY_STATE_RELEASED);
         }
 
-        if (unlatch_shift||unlatch_ctrl||unlatch_alt||unlatch_super||unlatch_altgr||unlatch_tab) {
+        if (had_code_mod||unlatch_shift||unlatch_ctrl||unlatch_alt||unlatch_super||unlatch_altgr||unlatch_tab) {
             zwp_virtual_keyboard_v1_modifiers(kb->vkbd, kb->mods, 0, 0, 0);
         }
 
